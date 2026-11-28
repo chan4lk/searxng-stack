@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Run Claude Code on the office DGX Spark's local model (vLLM, Anthropic /v1/messages API).
 # Usage: claude-spark.sh [--check] [claude args...]
-#   SPARK_URL   server (default http://192.168.1.11:8001, the Spark on the office Wi-Fi)
+#   SPARK_URL   server (default http://192.168.1.12:8001, the Spark on the office Wi-Fi)
 #   SPARK_MODEL served model name (default ornith)
 set -euo pipefail
-URL=${SPARK_URL:-http://192.168.1.11:8001}
+URL=${SPARK_URL:-http://192.168.1.12:8001}
 MODEL=${SPARK_MODEL:-ornith}
 
 command -v claude >/dev/null || { echo "claude-spark: Claude Code is not installed (npm i -g @anthropic-ai/claude-code)" >&2; exit 1; }

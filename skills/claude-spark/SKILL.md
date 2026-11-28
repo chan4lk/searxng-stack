@@ -9,7 +9,7 @@ The office DGX Spark serves the open model **Ornith-1.5-35B-A3B** (NVFP4, MIT li
 vLLM speaks the Anthropic Messages API, so Claude Code can use it in place of Anthropic's models.
 Requests stay on the office network and cost nothing per token.
 
-- Server: `http://192.168.1.11:8001` (office Wi-Fi only; no API key)
+- Server: `http://192.168.1.12:8001` (office Wi-Fi only; no API key)
 - Model name: `ornith`; context 128K tokens
 - Speed: ~80 tokens/s for one user, ~16 tokens/s each when 32 people use it at once
 
@@ -23,7 +23,7 @@ Requests stay on the office network and cost nothing per token.
    chmod +x ~/.local/bin/claude-spark
    ```
    Make sure `~/.local/bin` is on `PATH`. On Windows, run it from WSL or Git Bash.
-3. Check the connection: `claude-spark --check`. It prints `claude-spark: ornith at http://192.168.1.11:8001`.
+3. Check the connection: `claude-spark --check`. It prints `claude-spark: ornith at http://192.168.1.12:8001`.
 
 ## Use
 
@@ -42,7 +42,7 @@ Overrides: `SPARK_URL` (another address, e.g. if the Spark's Wi-Fi address chang
 
 | Message | Cause and fix |
 |---|---|
-| `no answer from http://192.168.1.11:8001` | You are not on the office Wi-Fi, or vLLM on the Spark is stopped. It starts at boot and takes ~2 minutes to be ready; if it stays down, ask the Spark's owner. |
+| `no answer from http://192.168.1.12:8001` | You are not on the office Wi-Fi, or vLLM on the Spark is stopped. It starts at boot and takes ~2 minutes to be ready; if it stays down, ask the Spark's owner. |
 | `is up but not serving 'ornith'` | The Spark runs another model right now (the message lists it). Use `SPARK_MODEL=<that name>` or ask the owner. |
 | First reply slow | Normal for a long prompt: the server processes it once, then caches it. |
 

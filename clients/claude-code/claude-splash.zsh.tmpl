@@ -79,6 +79,18 @@ claude-vllm() {
   _claude_local claude-vllm $_STUDIO_URL "$model" "$(_studio_key)" 131072 vllm "$@"
 }
 
+# Claude Code on Strata's Qwen4-35B-A3B Ultra (llama-swap on the Studio, Anthropic /v1/messages).
+# 128K context; ~36 s cold start, and loading it unloads most other llama-swap models (~42 GB).
+claude-strata() {
+  local model=${CLAUDE_STRATA_MODEL:-Qwen4-35B-A3B-Strata}
+  if ! curl -s -m 5 -o /dev/null -f -H "authorization: Bearer $(_studio_key)" $_STUDIO_URL/v1/models; then
+    print "claude-strata: llama-swap isn't answering at $_STUDIO_URL (on the Studio: ~/studio-stack.sh start swap)" >&2
+    return 1
+  fi
+  print -u2 "claude-strata: $model (loads on first request if idle, ~36 s)"
+  _claude_local claude-strata $_STUDIO_URL "$model" "$(_studio_key)" 131072 splash "$@"
+}
+
 # Claude Code on a vLLM server elsewhere on the tailnet (e.g. a DGX Spark), through vLLM's own
 # Anthropic /v1/messages endpoint. CLAUDE_SPARK_URL=http://<ip>:<port> (set in ~/.zshrc);
 # CLAUDE_SPARK_MODEL picks the served model name (default ornith). vLLM serves one model at a

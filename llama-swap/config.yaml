@@ -118,6 +118,16 @@ models:
     env: [ HF_HUB_OFFLINE=1 ]
     cmd: /opt/homebrew/bin/vllm serve mlx-community/Qwen3.6-35B-A3B-4bit ${vllm_args} --served-model-name Qwen3.6-35B-A3B
 
+  # Strata's own Qwen4-35B-A3B Ultra quant on its Metal engine (MIT; 28 GB pack + 11.5 GB PLE table), 128K, MTP,
+  # vision. ~75 tok/s, ~42 GB loaded (2026-12-06). The server ignores the request's model name.
+  Qwen4-35B-A3B-Strata:
+    name: Qwen4 35B-A3B Strata Ultra
+    description: "~42 GB · Qwen4 MoE, Strata engine"
+    aliases: [ qwen4-35b-a3b-ultra ]
+    capacities: { ram: 42000 }
+    checkEndpoint: /v1/models
+    cmd: ${env.HOME}/searxng-stack/llama-swap/strata-qwen4.sh ${PORT}
+
   # Sushi (Qwen3.8-Flash-Next 3bpw, 80 GB on disk, experts streamed from the SSD): needs nearly all the pool.
   Qwen3.8-Flash-Next-Sushi-3bpw:
     name: Qwen3.8 Flash-Next Sushi

@@ -1,6 +1,6 @@
 ---
 name: __SERVER_NAME__
-description: Use when the user mentions the Mac Studio, "the studio", __SERVER_NAME__, Splash or Sushi (the local Qwen LLM servers), claude-splash, opencode-splash, pi-splash or dsh-splash, the SearXNG search stack, local image generation (Qwen-Image, image-server), Mellum, Ornith, LFM (Liquid AI), music generation (ACE-Step, music-server), text classification (GLiNER2.5-Decide, classify-server), Surya 2 OCR (ocr-server, sinhala-ocr), or OpenViking agent memory, or wants to run, check, restart, deploy or install anything on that remote machine over Tailscale.
+description: Use when the user mentions the Mac Studio, "the studio", mac-studio, Splash or Sushi (the local Qwen LLM servers), claude-splash, opencode-splash, pi-splash or dsh-splash, the SearXNG search stack, local image generation (Qwen-Image, image-server), Mellum, Ornith, LFM (Liquid AI), music generation (ACE-Step, music-server), text classification (GLiNER2.5-Decide, classify-server), Surya 2 OCR (ocr-server, sinhala-ocr), or OpenViking agent memory, or the DGX Spark (spark-bistec), or wants to run, check, restart, deploy or install anything on those remote machines over Tailscale.
 ---
 
 # Managing the Mac Studio
@@ -39,6 +39,61 @@ foreground, not in the background, so the URL reaches you.
   `…ts.net` URL below stops resolving. `tailscale serve` is keyed to the name,
   so the wrong name gives 404 even where DNS resolves. The name `__SERVER_NAME__`
   doesn't resolve on the Studio itself: bind to the IP there, not the name.
+
+## DGX Spark (spark-bistec)
+
+A second tailnet machine, added 2026-11-22. It doesn't use the helper or any Studio service.
+
+- NVIDIA GB10 (Grace Blackwell), aarch64 Linux, 121 GB unified RAM, 3.7 TB NVMe
+- Connect with `ssh bistecglobal@100.85.23.116` (Tailscale SSH). Only user `bistecglobal` is allowed;
+  other names fail with `tailnet policy does not permit you to SSH as user`.
+- Use the IP: `spark-bistec` doesn't resolve on the MacBook.
+- **vLLM 0.34.0** in `~/vllm-env`, HF token in `~/.cache/huggingface/token`. Internet ~4.7 MB/s: a 22 GB model takes ~45 min.
+- `~/vllm-moe.sh lightning|ornith` serves one NVFP4 MoE on `http://100.85.23.116:8001/v1` (model name = the argument,
+  no key; log `~/vllm-<name>.log`), stopping any other `vllm serve` first. Binds `--host 0.0.0.0` (since 2026-11-24),
+  so it is also on Wi-Fi at `http://192.168.1.12:8001/v1` (DHCP address on `wlP9s9`, was `.11` until 2026-11-28 and may move again: check with `ip -4 -br addr`; ufw is active but lets it through).
+  No longer starts at boot (2026-12-08; the old `@reboot … vllm-moe.sh ornith` line is commented out in the crontab, backup
+  `~/crontab.bak-20261208`): the boot default is SGLang Qwen4 instead, crontab `@reboot sleep 60 && HF_HUB_OFFLINE=1
+  $HOME/sglang-qwen4.sh start` (NVFP4 + DFlash2, model `qwen4`, tailnet only `http://100.85.23.116:8002/v1`, output `~/sglang-boot.log`,
+  ~8 min until it serves; `SPEC=dflash|nextn|none`, `REV=`; measured 2026-12-08: DFlash2 84 tok/s single user, native MTP 59). From the MacBook: `SPARK_HOST=bistecglobal@100.85.23.116 ~/searxng-stack/vllm/spark-vllm.sh
+  start [ornith|lightning]|stop|status|logs` (waits until the model serves, prints both URLs). It puts `~/vllm-env/bin`
+  on PATH (flashinfer JIT needs `ninja`). Models: `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4`,
+  `ornith-ai/Ornith-1.5-35B-A3B-NVFP4`. `~/vllm-hermes.sh` (Qwen3.8-27B bf16 + hermes LoRA) is ~17x slower
+  (4.6 tok/s single user). Port 8000 is a `python3 -m http.server`, so use `PORT=8001`.
+- **claude-spark** (MacBook, `claude-splash.zsh`): Claude Code on the Spark's `/v1/messages`. Since 2026-12-08 SGLang
+  Qwen4: `~/.zshrc` sets `CLAUDE_SPARK_URL=http://100.85.23.116:8002` (backup `.zshrc.bak-20261208`), `CLAUDE_SPARK_MODEL`
+  default `qwen4`. SGLang binds the tailnet IP only, so not on Wi-Fi. Ornith: `CLAUDE_SPARK_URL=http://100.85.23.116:8001
+  CLAUDE_SPARK_MODEL=ornith claude-spark` after `~/sglang-qwen4.sh stop` on the Spark (it restarts vLLM).
+- **Colleagues on the office Wi-Fi** (no tailnet, no SSH): skill `skills/claude-spark/` in the repo, with a standalone
+  `scripts/claude-spark.sh` (bash + curl only; `SPARK_URL` default `http://192.168.1.12:8001`, `SPARK_MODEL`,
+  `--check`). Inline `--settings` JSON, no MCP. One-shot `-p` verified over Wi-Fi 2026-11-24. They can't start vLLM:
+  if it's down, run `spark-vllm.sh start`. If the Spark's Wi-Fi address changes, update the default there.
+- **Handwriting OCR (2026-11-28):** ocr-server copy in `~/ocr` serves the Sinhala-handwriting fine-tune `ckpt-mix`
+  (q8_0 GGUF as `~/ocr/models/surya-2*.gguf`) on `http://100.85.23.116:8894/v1/ocr`, bound to the tailnet IP only
+  (not Wi-Fi). llama.cpp built from source with CUDA (`~/ocr/llama.cpp/build/bin`, sm_121); backend :8125, idle
+  unload 1800 s, <2 GB. `~/ocr/spark-ocr.sh start|stop|status|logs` (source: repo `surya-sinhala-ft/serve/`);
+  crontab `@reboot sleep 40` starts it. Warm: line 0.3 s, full sheet 8 s. Fine-tune training here needs Ornith
+  stopped (it holds ~102 GB).
+- **Measured 2026-11-22** (`~/loadtest.py`, 256 tokens): Lightning and Ornith both ~80 tok/s single user,
+  ~16 tok/s/user and ~500 tok/s total at 32 users, ~680 tok/s at 64. Results in `~/loadtest-*.txt`.
+- **ComfyUI** (installed 2026-11-28, mirror of the Studio's video setup): `~/ComfyUI` at the Studio's commit fca60fe7
+  (ComfyUI 0.44.0), venv `.venv` with torch 2.14.1+cu130, same custom nodes and commits (Easy-Use, KJNodes,
+  WanVideoWrapper, VideoChunkTools, frame-interpolation, the local `pysssss` MathExpression stub) and the Studio's 4
+  workflows. Models (MiniMax H3 + LoRAs/embeddings, Wan 2.1 1.3B/14B fp8, VAEs) from HF by `~/comfyui-models.sh`
+  (log `~/comfyui-models.log`, resumable: rerun it); the NSFW UMT5 encoder was copied from the Studio. Reinstall:
+  `~/comfyui-install.sh`. From the MacBook: `SPARK_HOST=bistecglobal@100.85.23.116 ~/searxng-stack/vllm/spark-comfyui.sh
+  start|stop|status|logs`. `start` stops vLLM (records the model in `~/.comfyui-stopped-vllm`) because vLLM holds
+  ~100 GB; `stop` kills ComfyUI and restarts that model, so colleagues lose claude-spark while ComfyUI runs.
+  UI `http://100.85.23.116:8188`, bound to the tailnet IP only (no login; not on Wi-Fi, by choice). Log `~/comfyui.log`.
+  Not started at boot. Triton JIT needs `Python.h` and the system Python has no dev headers (no sudo): the script
+  sets `C_INCLUDE_PATH` to uv's 3.12 headers; launching `main.py` without it fails with `fatal error: Python.h`.
+  **Measured 2026-11-28:** `minimax_h3_t2v_api_480p_turbo.json` (864x480, 5.2 s, 8 steps, with audio) in 261 s
+  (Studio: 461 s); first step includes ~40 s model init. Output in `~/ComfyUI/output/video/`.
+  Clips from the MacBook without SSH: `H3_COMFY=http://100.85.23.116:8188` makes virtual-influencer's
+  `scripts/h3_clips.py` (and `december_queue.py`) queue, poll and download through ComfyUI's API; it never starts or
+  stops ComfyUI. 2026-11-28: the December queue's 72 clips (512x896) took ~4.6 min each here.
+  `start` records the vLLM model only if one is running: if vLLM was already down, `stop` restarts nothing
+  (run `spark-vllm.sh start ornith`).
 
 ## Services
 
@@ -162,7 +217,7 @@ route the experts wrong).
 - **Memory:** ~25 GB RSS; 73% free beside Ornith.
 - **Strata** (`github.com/Niko1221/Strata`, MIT; checked 2026-10-15) serves only Qwen3.8-Flash-Next
   (and Unsloth's 4–6-bit files on Mac), so it can't run LFM or other models. Its Mac engine is Metal, built
-  from source (not MLX). On 64 GB only Q2_0 fits (~46 GB resident + a 29 GB n-gram table on the SSD); Strata measured
+  from source (not MLX). Since then it added Qwen4-35B-A3B, installed 2026-12-06 (see llama-swap). On 64 GB only Q2_0 fits (~46 GB resident + a 29 GB n-gram table on the SSD); Strata measured
   108–120 tok/s on an M5 Max, about the same as Sushi on the same model family. Not installed.
 
 ### Ornith
@@ -243,6 +298,16 @@ minutes (`globalTTL`) or earlier when a newly requested model needs its RAM: the
   ocr-server and sinhala-ocr).
 - **Clients:** dsh provider `studio` (`splash.patch.yml`) and Pi on the Studio provider `studio` (`~/.pi/agent/models.json`,
   backups `models.json.bak-20261114*`): `pi --provider studio --model Qwen3.5-4B-3D-Coder`. Defaults unchanged.
+- **Strata Qwen4** (since 2026-12-06): `Qwen4-35B-A3B-Strata` (alias `qwen4-35b-a3b-ultra`), Strata's own Ultra
+  quant of Qwen4-35B-A3B (`strata-engine/Qwen4-35B-A3B-Strata`: 28 GB `.strata` + 11.5 GB PLE Q4 table, converted to a
+  Metal pack at install) on Strata's q4_lite Metal engine, 128K, MTP, vision. Installed with the Strata terminal
+  (`~/.local/bin/strata` 0.2.28, data `~/.local/share/strata/`) by `strata launch --family qwen4-35b-a3b --model ultra
+  --context 128k`; llama-swap runs `llama-swap/strata-qwen4.sh` (`serve.server` on the setup's
+  `install/strata-qwen4-35b-a3b-ultra.json`, loopback, `--no-api-key`). ~42 GB loaded (pool 42,000: evicts all but
+  Mellum/3D Coder), ~36 s cold start, 110–140 tok/s generation with MTP `--spec 2` (70–80% of drafts accepted; engine log 2026-12-08), tool calls and `/v1/messages` verified. Engine log in the config's `log`.
+  Clients (2026-12-06): `claude-strata` (MacBook, `claude-splash.zsh`; `CLAUDE_STRATA_MODEL` overrides; headless Bash
+  round trip 61 s cold), Pi on the MacBook (`pi --model splash/Qwen4-35B-A3B-Strata`) and on the Studio (provider
+  `studio`); backups `models.json.bak-20261206`. dsh: provider `studio` in `splash.patch.yml` (headless shell task 22 s). Not in OpenCode. Web UI password = Sushi's key.
 - **Also here** (since 2026-11-14, see their sections): both Splash models, Ornith, both vLLM models and Sushi.
 
 ### vLLM (vllm-metal, multi-user test)
@@ -576,6 +641,13 @@ model name) and runs surya's full-page recognition (`RecognitionPredictor(full_p
 - **dsh:** tool `ocr_document` (`clients/dsh/ocr-document.mjs`), available to every model incl. Ornith.
   Results over 40,000 characters are saved to `ocr/<name>.txt` in the workspace.
 - A surya inference failure (it logs a warning and returns an empty page) becomes HTTP 502, not empty text.
+- **Handwriting test copy (2026-11-16):** a second instance on `:8894` (`http://mac-studio.tail3caa2f.ts.net:8894`,
+  `tailscale serve`) serves the Sinhala-handwriting fine-tune `ckpt-mix` (repo `~/surya-sinhala-ft`, q8_0 GGUF in
+  `gguf-mix/`, hard-linked as `serve-mix/models/surya-2*.gguf`); backend `127.0.0.1:8125`, idle unload 1800 s,
+  logs `~/Library/Logs/ocr-mix*.log`. Started with nohup from `~/searxng-stack/ocr-server` (env `OCR_MODELS_DIR`,
+  `OCR_BACKEND_PORT=8125`, `OCR_BACKEND_LOG`), not a LaunchAgent: gone after a reboot. dsh:
+  `OCR_SERVER_URL=http://mac-studio.tail3caa2f.ts.net:8894 dsh-splash`. Remove: kill the uvicorn on 8894,
+  `tailscale serve --http=8894 off`.
 
 ### Surya 2 OCR (sinhala-ocr)
 

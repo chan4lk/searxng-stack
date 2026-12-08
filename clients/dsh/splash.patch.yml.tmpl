@@ -105,6 +105,12 @@
             name: Mellum 2.1 12B-A2.5B Thinking
             contextWindow: 131072
             maxTokens: 32768
+          # Strata's own Qwen4-35B-A3B Ultra quant (MIT engine); ~42 GB, so loading it unloads most other models.
+          - id: Qwen4-35B-A3B-Strata
+            name: Qwen4 35B-A3B (Strata Ultra)
+            input: [ text, image ]
+            contextWindow: 131072
+            maxTokens: 32768
 
       # Ornith-1.5-35B-A3B (MIT; Qwen3.6-35B-A3B fine-tune for coding and agents) served by Splash under
       # llama-swap on the Studio (patched official GGUF Q4_K_M + mmproj, DFlash2 draft). Same key as Sushi.

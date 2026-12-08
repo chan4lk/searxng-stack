@@ -52,16 +52,18 @@ A second tailnet machine, added 2026-11-22. It doesn't use the helper or any Stu
 - `~/vllm-moe.sh lightning|ornith` serves one NVFP4 MoE on `http://100.85.23.116:8001/v1` (model name = the argument,
   no key; log `~/vllm-<name>.log`), stopping any other `vllm serve` first. Binds `--host 0.0.0.0` (since 2026-11-24),
   so it is also on Wi-Fi at `http://192.168.1.12:8001/v1` (DHCP address on `wlP9s9`, was `.11` until 2026-11-28 and may move again: check with `ip -4 -br addr`; ufw is active but lets it through).
-  Starts at boot (since 2026-11-24): crontab `@reboot sleep 30 && $HOME/vllm-moe.sh ornith` (output
-  `~/vllm-boot.log`; ~75 s until it serves). From the MacBook: `SPARK_HOST=bistecglobal@100.85.23.116 ~/searxng-stack/vllm/spark-vllm.sh
+  No longer starts at boot (2026-12-08; the old `@reboot … vllm-moe.sh ornith` line is commented out in the crontab, backup
+  `~/crontab.bak-20261208`): the boot default is SGLang Qwen4 instead, crontab `@reboot sleep 60 && HF_HUB_OFFLINE=1
+  $HOME/sglang-qwen4.sh start` (NVFP4 + DFlash2, model `qwen4`, tailnet only `http://100.85.23.116:8002/v1`, output `~/sglang-boot.log`,
+  ~8 min until it serves; `SPEC=dflash|nextn|none`, `REV=`; measured 2026-12-08: DFlash2 84 tok/s single user, native MTP 59). From the MacBook: `SPARK_HOST=bistecglobal@100.85.23.116 ~/searxng-stack/vllm/spark-vllm.sh
   start [ornith|lightning]|stop|status|logs` (waits until the model serves, prints both URLs). It puts `~/vllm-env/bin`
   on PATH (flashinfer JIT needs `ninja`). Models: `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4`,
   `ornith-ai/Ornith-1.5-35B-A3B-NVFP4`. `~/vllm-hermes.sh` (Qwen3.8-27B bf16 + hermes LoRA) is ~17x slower
   (4.6 tok/s single user). Port 8000 is a `python3 -m http.server`, so use `PORT=8001`.
-- **claude-spark** (MacBook, `claude-splash.zsh`): Claude Code on the Spark's vLLM `/v1/messages`, URL from
-  `CLAUDE_SPARK_URL` (`~/.zshrc` sets the tailnet `http://100.85.23.116:8001`; on the office Wi-Fi
-  `CLAUDE_SPARK_URL=http://192.168.1.12:8001 claude-spark` works too, preflight verified 2026-11-24),
-  `CLAUDE_SPARK_MODEL` (default `ornith`).
+- **claude-spark** (MacBook, `claude-splash.zsh`): Claude Code on the Spark's `/v1/messages`. Since 2026-12-08 SGLang
+  Qwen4: `~/.zshrc` sets `CLAUDE_SPARK_URL=http://100.85.23.116:8002` (backup `.zshrc.bak-20261208`), `CLAUDE_SPARK_MODEL`
+  default `qwen4`. SGLang binds the tailnet IP only, so not on Wi-Fi. Ornith: `CLAUDE_SPARK_URL=http://100.85.23.116:8001
+  CLAUDE_SPARK_MODEL=ornith claude-spark` after `~/sglang-qwen4.sh stop` on the Spark (it restarts vLLM).
 - **Colleagues on the office Wi-Fi** (no tailnet, no SSH): skill `skills/claude-spark/` in the repo, with a standalone
   `scripts/claude-spark.sh` (bash + curl only; `SPARK_URL` default `http://192.168.1.12:8001`, `SPARK_MODEL`,
   `--check`). Inline `--settings` JSON, no MCP. One-shot `-p` verified over Wi-Fi 2026-11-24. They can't start vLLM:
@@ -302,7 +304,7 @@ minutes (`globalTTL`) or earlier when a newly requested model needs its RAM: the
   (`~/.local/bin/strata` 0.2.28, data `~/.local/share/strata/`) by `strata launch --family qwen4-35b-a3b --model ultra
   --context 128k`; llama-swap runs `llama-swap/strata-qwen4.sh` (`serve.server` on the setup's
   `install/strata-qwen4-35b-a3b-ultra.json`, loopback, `--no-api-key`). ~42 GB loaded (pool 42,000: evicts all but
-  Mellum/3D Coder), ~36 s cold start, ~75 tok/s, tool calls and `/v1/messages` verified. Engine log in the config's `log`.
+  Mellum/3D Coder), ~36 s cold start, 110–140 tok/s generation with MTP `--spec 2` (70–80% of drafts accepted; engine log 2026-12-08), tool calls and `/v1/messages` verified. Engine log in the config's `log`.
   Clients (2026-12-06): `claude-strata` (MacBook, `claude-splash.zsh`; `CLAUDE_STRATA_MODEL` overrides; headless Bash
   round trip 61 s cold), Pi on the MacBook (`pi --model splash/Qwen4-35B-A3B-Strata`) and on the Studio (provider
   `studio`); backups `models.json.bak-20261206`. dsh: provider `studio` in `splash.patch.yml` (headless shell task 22 s). Not in OpenCode. Web UI password = Sushi's key.
